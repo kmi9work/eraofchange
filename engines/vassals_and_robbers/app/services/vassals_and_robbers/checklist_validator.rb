@@ -62,12 +62,7 @@ module VassalsAndRobbers
       target_country = Country.find_by(id: target_country_id)
       return { success: false, current_value: 0, message: "Страна не найдена" } if target_country.nil?
 
-      current_relations =
-        if sovereign.nil? || target_country.id == sovereign.id
-          target_country.relations
-        else
-          target_country.relations(sovereign)
-        end
+      current_relations = target_country.relations(sovereign)
       is_met = current_relations >= requirement.to_i
 
       {
@@ -143,33 +138,42 @@ module VassalsAndRobbers
       }
     end
 
-    # Проверка наличия предприятия определенного уровня во владениях сюзерена
+    # Проверка предприятия нужного типа во владениях сюзерена.
+    #
+    # Показываем МАКСИМАЛЬНЫЙ уровень построенного предприятия этого типа, а не число
+    # предприятий: мастеру видно, сколько уровней не хватает до требования карточки.
+    # Условие выполнено, когда максимальный уровень не ниже требуемого.
     def validate_plant(plant_type_name, required_level)
       plant_type = PlantType.find_by(name: plant_type_name)
       return { success: false, current_value: 0, message: "Тип предприятия не найден" } if plant_type.nil?
 
-      # Проверяем наличие предприятия нужного уровня
-      plant_level = PlantLevel.find_by(plant_type_id: plant_type.id, level: required_level.to_i)
-      return { success: false, current_value: 0, message: "Уровень предприятия не найден" } if plant_level.nil?
+      required_level = required_level.to_i
+      level_ids = PlantLevel.where(plant_type_id: plant_type.id).pluck(:id)
+      max_level = Plant.where(plant_level_id: level_ids).map do |plant|
+        next 0 unless plant_country_id(plant) == sovereign&.id
 
-      plants_at_level = Plant.where(plant_level_id: plant_level.id).select do |plant|
-        plant_country_id(plant) == sovereign&.id
-      end
-      is_met = plants_at_level.any?
+        plant.plant_level&.level.to_i
+      end.max || 0
+      is_met = max_level >= required_level
 
       {
         success: is_met,
-        current_value: plants_at_level.count,
-        message: is_met ? "Предприятие построено" : "Предприятие не построено"
+        current_value: max_level,
+        message: is_met ? "Предприятие построено (уровень #{max_level})" : "Максимальный уровень предприятия: #{max_level}"
       }
     end
 
-    # Государство предприятия: у гильдии — её государство, у купца — государство купца
+    # Государство предприятия: у гильдии — её государство, у купца — государство купца.
+    #
+    # Записи, созданные до перехода на несколько государств, могли остаться без страны:
+    # миграция только добавляет колонку, а сид 9_1_countries.rb проставляет страну лишь
+    # при прогоне сидов. Такие предприятия относим к «Руси» — ровно как это делает
+    # Country#caravans_for для легаси-гильдий, иначе условия «предприятие» навсегда ложны.
     def plant_country_id(plant)
       subject = plant.economic_subject
-      return subject.country_id if subject.respond_to?(:country_id)
+      return nil unless subject.respond_to?(:country_id)
 
-      nil
+      subject.country_id || Country::RUS
     end
 
     # Проверка общественного порядка в регионе сюзерена

@@ -82,7 +82,7 @@ module VassalsAndRobbers
         validation_results << {
           type: condition['type'],
           description: condition['description'] || condition['alliance_type'] || '',
-          requirement: condition['requirement'] || condition['alliance_type'],
+          requirement: condition['requirement'] || condition['level'] || condition['alliance_type'],
           current_value: result[:current_value],
           is_completed: result[:success]
         }

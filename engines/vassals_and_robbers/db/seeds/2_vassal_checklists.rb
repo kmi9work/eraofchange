@@ -1,5 +1,26 @@
 puts "=== Vassals and Robbers: Создание чек-листов вассалитета ==="
 
+# Ссылки на справочники проверяем ДО создания чек-листов: условие, которое не может
+# выполниться (тип предприятия переименован, земля переименована), должно ронять сид,
+# а не молчать «Текущее: 0» в интерфейсе. Так уже сломалось в e5b9929: «Поле пшеницы»
+# стало «Зерновыми полями», «Трактир» — «Житницей», а условия чек-листа остались
+# со старыми именами и не выполнялись никогда.
+#
+# Земли ищем по ИМЕНИ, а не по Region::*-константам: id земли зависит от порядка
+# первого появления княжества в db/seeds/countries.csv, и этот порядок уже меняли
+# (89034ab поменял местами Вологодскую и Нижегородскую земли — условия стали
+# проверять чужую землю).
+required_plant_types = ["Зерновые поля", "Ферма", "Житница", "Плавильня"]
+required_regions = ["Великое Московское княжество", "Вологодская земля", "Нижегородская земля"]
+
+missing_plant_types = required_plant_types.reject { |name| PlantType.exists?(name: name) }
+missing_regions = required_regions.reject { |name| Region.exists?(name: name) }
+if missing_plant_types.any? || missing_regions.any?
+  raise "VassalsAndRobbers: чек-листы вассалитета ссылаются на отсутствующие справочники — " \
+        "типы предприятий: #{missing_plant_types.inspect}, земли: #{missing_regions.inspect}. " \
+        "Поправь сид 2_vassal_checklists.rb под текущие названия."
+end
+
 # Чек-лист для Вятки (присоединена автоматически)
 # Сюзерен чек-листа — «Русь» (при игре за одну страну это прежнее поведение)
 vyatka_checklist = VassalsAndRobbers::Checklist.find_or_create_by(vassal_country_id: Country::VYATKA,
@@ -62,7 +83,7 @@ novgorod_checklist = VassalsAndRobbers::Checklist.find_or_create_by(vassal_count
       },
       {
         "type" => "plant",
-        "plant_type_name" => "Поле пшеницы",
+        "plant_type_name" => "Зерновые поля",
         "level" => 3,
         "description" => "Поля пшеницы 3 уровня"
       },
@@ -74,7 +95,7 @@ novgorod_checklist = VassalsAndRobbers::Checklist.find_or_create_by(vassal_count
       },
       {
         "type" => "plant",
-        "plant_type_name" => "Трактир",
+        "plant_type_name" => "Житница",
         "level" => 3,
         "description" => "Трактир 3 уровня"
       }
@@ -187,7 +208,7 @@ perm_checklist = VassalsAndRobbers::Checklist.find_or_create_by(vassal_country_i
       },
       {
         "type" => "public_order",
-        "region_id" => Region::VOLOGODSKOE_KNYAZESTVO,
+        "region_name" => "Вологодская земля",
         "requirement" => 5,
         "description" => "Уровень Общественного порядка в Вологодском княжестве"
       },
@@ -247,13 +268,13 @@ ryazan_checklist = VassalsAndRobbers::Checklist.find_or_create_by(vassal_country
       },
       {
         "type" => "public_order",
-        "region_id" => Region::MOSCOW_KNYAZESTVO,
+        "region_name" => "Великое Московское княжество",
         "requirement" => 6,
         "description" => "Уровень Общественного порядка"
       },
       {
         "type" => "public_order",
-        "region_id" => Region::NIGERODSKOE_KNYAZESTVO,
+        "region_name" => "Нижегородская земля",
         "requirement" => 4,
         "description" => "Уровень Общественного порядка"
       }

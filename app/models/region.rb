@@ -3,11 +3,11 @@ class Region < ApplicationRecord
   # public_order (integer) - Общественный порядок
   audited
 
-  # Константы для княжеств Руси
-  MOSCOW_KNYAZESTVO = 1
-  VOLOGODSKOE_KNYAZESTVO = 2
-  NIGERODSKOE_KNYAZESTVO = 3
-  YAROSLAVSKOE_KNYAZESTVO = 4
+  # Константы земель (бывшие MOSCOW_KNYAZESTVO / VOLOGODSKOE_KNYAZESTVO / …) убраны:
+  # их id зависят от порядка первого появления княжества в db/seeds/countries.csv,
+  # а порядок уже меняли (89034ab поменял местами Вологодскую и Нижегородскую земли,
+  # и условия чек-листов стали проверять чужую землю). Землю искать по имени:
+  # Region.find_by(name: "Вологодская земля").
 
   belongs_to :country
   belongs_to :player, optional: true
